@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Little Artist Colouring Studio</title>
+  <style>
+    :root {
+      --bg1: #fff7d6;
+      --bg2: #dff7ff;
+      --card: #ffffff;
+      --ink: #263238;
+      --soft: #f5f7fb;
+      --accent: #ff7aa2;
+      --shadow: 0 14px 35px rgba(0,0,0,0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Comic Sans MS", "Trebuchet MS", Arial, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(135deg, var(--bg1), var(--bg2));
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    header { padding: 18px 24px 10px; text-align: center; }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 52px);
+      color: #ff5c8a;
+      text-shadow: 2px 3px 0 #fff;
+    }
+
+    .subtitle { margin: 8px 0 0; font-size: 18px; color: #4b6572; }
+
+    .app {
+      width: min(1280px, 96vw);
+      margin: 0 auto 28px;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel, .canvas-card {
+      background: rgba(255,255,255,0.92);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      border: 3px solid rgba(255,255,255,0.8);
+    }
+
+    .panel { padding: 18px; position: sticky; top: 12px; max-height: 96vh; overflow-y: auto; }
+
+    .section-title { font-weight: 900; font-size: 18px; margin: 12px 0 10px; color: #314d5c; }
+
+    .mode-buttons, .shape-grid, .colour-grid, .action-grid { display: grid; gap: 10px; }
+    .mode-buttons { grid-template-columns: 1fr 1fr; }
+    .shape-grid { grid-template-columns: 1fr 1fr; }
+    .colour-grid { grid-template-columns: repeat(5, 1fr); }
+    .action-grid { grid-template-columns: 1fr 1fr; }
+
+    button {
+      border: 0;
+      border-radius: 18px;
+      padding: 12px 10px;
+      font-family: inherit;
+      font-weight: 800;
+      cursor: pointer;
+      background: var(--soft);
+      color: #385263;
+      box-shadow: inset 0 -3px 0 rgba(0,0,0,0.08);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+      user-select: none;
+    }
+
+    button:hover { transform: translateY(-2px); }
+    button.active { background: #ffe0eb; outline: 3px solid #ff7aa2; }
+
+    .colour {
+      height: 38px;
+      border-radius: 50%;
+      border: 3px solid #fff;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.18);
+      cursor: pointer;
+    }
+
+    .colour.active { outline: 4px solid #263238; }
+    input[type="color"] { width: 100%; height: 46px; border: 0; background: transparent; cursor: pointer; }
+    input[type="range"] { width: 100%; }
+
+    .canvas-card { padding: 14px; }
+
+    .top-strip {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      padding: 8px 10px;
+      background: #fff8fb;
+      border-radius: 20px;
+    }
+
+    .learning-box { font-size: 18px; font-weight: 900; color: #455a64; }
+    .learning-box span { color: #ff5c8a; }
+    .stars { font-size: 22px; letter-spacing: 2px; }
+
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #fff;
+      border-radius: 24px;
+      overflow: hidden;
+      border: 4px solid #eef3ff;
+      touch-action: none;
+    }
+
+    svg, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    svg { z-index: 1; }
+    canvas { z-index: 2; pointer-events: none; }
+
+    .colour-part {
+      fill: #ffffff;
+      stroke: #263238;
+      stroke-width: 4;
+      cursor: pointer;
+      transition: fill 0.15s ease, transform 0.15s ease;
+    }
+
+    .colour-part:hover { filter: drop-shadow(0 0 4px rgba(255,122,162,0.6)); }
+
+    .line-part {
+      fill: none;
+      stroke: #263238;
+      stroke-width: 4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: none;
+    }
+
+    .footer-note { text-align: center; font-size: 14px; padding: 8px 0 18px; color: #5e7480; }
+
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 1fr; }
+      .panel { position: static; max-height: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Little Artist Colouring Studio</h1>
+    <p class="subtitle">Draw, colour, learn colours, and have fun!</p>
+  </header>
+
+  <main class="app">
+    <aside class="panel">
+      <div class="section-title">1. Choose activity</div>
+      <div class="mode-buttons">
+        <button id="colourModeBtn" class="active">Colour</button>
+        <button id="drawModeBtn">Draw</button>
+      </div>
+
+      <div class="section-title">2. Pick a picture</div>
+      <div class="shape-grid" id="shapeGrid"></div>
+
+      <div class="section-title">3. Choose colour</div>
+      <div class="colour-grid" id="palette"></div>
+      <input id="customColour" type="color" value="#ff7aa2" title="Choose your own colour" />
+
+      <div class="section-title">4. Brush size</div>
+      <input id="brushSize" type="range" min="2" max="35" value="10" />
+
+      <div class="section-title">5. Tools</div>
+      <div class="action-grid">
+        <button id="eraserBtn">Eraser</button>
+        <button id="clearDrawBtn">Clear Draw</button>
+        <button id="clearColoursBtn">Clear Colours</button>
+        <button id="saveBtn">Save</button>
+      </div>
+    </aside>
+
+    <section class="canvas-card">
+      <div class="top-strip">
+        <div class="learning-box" id="learningText">Today colour: <span>Pink</span></div>
+        <div class="stars" id="stars">⭐ ⭐ ⭐</div>
+      </div>
+      <div class="stage-wrap" id="stage">
+        <svg id="artSvg" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid meet"></svg>
+        <canvas id="drawCanvas"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <div class="footer-note">Tip: Click inside a shape to colour it. Switch to Draw mode to draw freely.</div>
+
+  <script>
+    const svg = document.getElementById('artSvg');
+    const canvas = document.getElementById('drawCanvas');
+    const stage = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+    const paletteEl = document.getElementById('palette');
+    const shapeGrid = document.getElementById('shapeGrid');
+    const customColour = document.getElementById('customColour');
+    const brushSize = document.getElementById('brushSize');
+    const learningText = document.getElementById('learningText');
+    const stars = document.getElementById('stars');
+
+    let mode = 'colour';
+    let currentShape = 'butterfly';
+    let currentColour = '#ff7aa2';
+    let isErasing = false;
+    let drawing = false;
+    let lastX = 0;
+    let lastY = 0;
+    let colouredClicks = 0;
+
+    const colours = [
+      ['#ff7aa2', 'Pink'], ['#ff3b30', 'Red'], ['#ff9500', 'Orange'], ['#ffcc00', 'Yellow'], ['#34c759', 'Green'],
+      ['#00c7be', 'Turquoise'], ['#007aff', 'Blue'], ['#5856d6', 'Purple'], ['#8e5a2a', 'Brown'], ['#111111', 'Black'],
+      ['#ffffff', 'White'], ['#c7c7cc', 'Grey'], ['#f7b7ff', 'Lavender'], ['#a2f5a2', 'Mint'], ['#ffd1a6', 'Peach']
+    ];
+
+    const shapes = {
+      butterfly: `<ellipse class="colour-part" cx="300" cy="260" rx="120" ry="160"/><ellipse class="colour-part" cx="500" cy="260" rx="120" ry="160"/><ellipse class="colour-part" cx="340" cy="390" rx="95" ry="95"/><ellipse class="colour-part" cx="460" cy="390" rx="95" ry="95"/><ellipse class="colour-part" cx="400" cy="315" rx="38" ry="145"/><circle class="colour-part" cx="400" cy="150" r="45"/><path class="line-part" d="M380 115 C330 60 310 80 300 45"/><path class="line-part" d="M420 115 C470 60 490 80 500 45"/><circle class="colour-part" cx="260" cy="220" r="28"/><circle class="colour-part" cx="540" cy="220" r="28"/><circle class="colour-part" cx="330" cy="385" r="24"/><circle class="colour-part" cx="470" cy="385" r="24"/>`,
+      flower: `<rect class="colour-part" x="385" y="285" width="30" height="230" rx="15"/><ellipse class="colour-part" cx="330" cy="260" rx="70" ry="105" transform="rotate(-35 330 260)"/><ellipse class="colour-part" cx="470" cy="260" rx="70" ry="105" transform="rotate(35 470 260)"/><ellipse class="colour-part" cx="400" cy="185" rx="70" ry="105"/><ellipse class="colour-part" cx="400" cy="330" rx="70" ry="105"/><circle class="colour-part" cx="400" cy="260" r="70"/><ellipse class="colour-part" cx="330" cy="430" rx="90" ry="38" transform="rotate(-25 330 430)"/><ellipse class="colour-part" cx="470" cy="460" rx="90" ry="38" transform="rotate(25 470 460)"/>`,
+      house: `<rect class="colour-part" x="250" y="260" width="300" height="230"/><polygon class="colour-part" points="220,270 400,120 580,270"/><rect class="colour-part" x="365" y="370" width="70" height="120"/><rect class="colour-part" x="285" y="310" width="70" height="70"/><rect class="colour-part" x="445" y="310" width="70" height="70"/><circle class="colour-part" cx="422" cy="430" r="7"/><circle class="colour-part" cx="120" cy="110" r="55"/><path class="line-part" d="M95 110 H40 M145 110 H200 M120 85 V30 M120 135 V190"/><rect class="colour-part" x="0" y="500" width="800" height="100"/>`,
+      rocket: `<path class="colour-part" d="M400 70 C500 170 505 340 400 450 C295 340 300 170 400 70 Z"/><circle class="colour-part" cx="400" cy="225" r="55"/><path class="colour-part" d="M315 360 L210 470 L340 435 Z"/><path class="colour-part" d="M485 360 L590 470 L460 435 Z"/><path class="colour-part" d="M360 445 L400 555 L440 445 Z"/><circle class="colour-part" cx="150" cy="130" r="28"/><circle class="colour-part" cx="630" cy="130" r="18"/><circle class="colour-part" cx="675" cy="320" r="25"/>`,
+      cat: `<circle class="colour-part" cx="400" cy="260" r="130"/><polygon class="colour-part" points="285,170 330,55 375,175"/><polygon class="colour-part" points="425,175 470,55 515,170"/><circle class="colour-part" cx="350" cy="250" r="25"/><circle class="colour-part" cx="450" cy="250" r="25"/><ellipse class="colour-part" cx="400" cy="315" rx="35" ry="22"/><path class="line-part" d="M400 335 Q370 370 335 345 M400 335 Q430 370 465 345 M305 310 H210 M315 335 H220 M495 310 H590 M485 335 H580"/>`,
+      dog: `<ellipse class="colour-part" cx="400" cy="300" rx="145" ry="120"/><ellipse class="colour-part" cx="265" cy="280" rx="55" ry="105" transform="rotate(20 265 280)"/><ellipse class="colour-part" cx="535" cy="280" rx="55" ry="105" transform="rotate(-20 535 280)"/><circle class="colour-part" cx="350" cy="275" r="25"/><circle class="colour-part" cx="450" cy="275" r="25"/><ellipse class="colour-part" cx="400" cy="335" rx="45" ry="30"/><path class="line-part" d="M400 360 Q370 395 330 370 M400 360 Q430 395 470 370"/>`,
+      fish: `<ellipse class="colour-part" cx="390" cy="300" rx="170" ry="95"/><polygon class="colour-part" points="540,300 700,200 700,400"/><circle class="colour-part" cx="295" cy="275" r="22"/><path class="colour-part" d="M370 210 Q420 135 470 210 Z"/><path class="colour-part" d="M370 390 Q420 465 470 390 Z"/><path class="line-part" d="M260 335 Q310 365 360 335"/>`,
+      bird: `<ellipse class="colour-part" cx="390" cy="315" rx="140" ry="105"/><circle class="colour-part" cx="495" cy="230" r="75"/><polygon class="colour-part" points="555,230 650,190 650,270"/><circle class="colour-part" cx="520" cy="215" r="15"/><ellipse class="colour-part" cx="330" cy="310" rx="70" ry="45" transform="rotate(-25 330 310)"/><path class="line-part" d="M420 405 L400 485 M445 405 L470 485 M392 485 H355 M470 485 H510"/>`,
+      turtle: `<ellipse class="colour-part" cx="400" cy="315" rx="160" ry="110"/><circle class="colour-part" cx="585" cy="315" r="55"/><circle class="colour-part" cx="610" cy="300" r="9"/><ellipse class="colour-part" cx="275" cy="245" rx="45" ry="30" transform="rotate(-25 275 245)"/><ellipse class="colour-part" cx="275" cy="385" rx="45" ry="30" transform="rotate(25 275 385)"/><ellipse class="colour-part" cx="500" cy="245" rx="45" ry="30" transform="rotate(25 500 245)"/><ellipse class="colour-part" cx="500" cy="385" rx="45" ry="30" transform="rotate(-25 500 385)"/><path class="line-part" d="M300 315 H500 M400 215 V415 M310 255 Q400 300 490 255 M310 375 Q400 330 490 375"/>`,
+      car: `<rect class="colour-part" x="220" y="275" width="360" height="125" rx="30"/><path class="colour-part" d="M300 275 L355 190 H455 L520 275 Z"/><circle class="colour-part" cx="305" cy="405" r="48"/><circle class="colour-part" cx="495" cy="405" r="48"/><rect class="colour-part" x="355" y="215" width="55" height="50"/><rect class="colour-part" x="420" y="215" width="55" height="50"/><rect class="colour-part" x="235" y="320" width="55" height="28"/><rect class="colour-part" x="510" y="320" width="55" height="28"/>`,
+      train: `<rect class="colour-part" x="145" y="230" width="510" height="190" rx="28"/><rect class="colour-part" x="190" y="265" width="90" height="70"/><rect class="colour-part" x="310" y="265" width="90" height="70"/><rect class="colour-part" x="430" y="265" width="90" height="70"/><rect class="colour-part" x="550" y="265" width="60" height="70"/><circle class="colour-part" cx="240" cy="430" r="35"/><circle class="colour-part" cx="400" cy="430" r="35"/><circle class="colour-part" cx="560" cy="430" r="35"/><path class="line-part" d="M120 470 H680"/>`,
+      balloon: `<ellipse class="colour-part" cx="400" cy="210" rx="110" ry="145"/><polygon class="colour-part" points="360,345 440,345 420,390 380,390"/><path class="line-part" d="M380 390 C330 465 360 520 400 550 C440 520 470 465 420 390"/>`,
+      icecream: `<polygon class="colour-part" points="300,300 500,300 400,555"/><circle class="colour-part" cx="340" cy="260" r="70"/><circle class="colour-part" cx="410" cy="220" r="80"/><circle class="colour-part" cx="475" cy="265" r="70"/><circle class="colour-part" cx="410" cy="125" r="38"/><path class="line-part" d="M335 365 L455 485 M465 365 L345 485"/>`,
+      rainbow: `<path class="colour-part" d="M150 470 A250 250 0 0 1 650 470 L590 470 A190 190 0 0 0 210 470 Z"/><path class="colour-part" d="M230 470 A170 170 0 0 1 570 470 L520 470 A120 120 0 0 0 280 470 Z"/><path class="colour-part" d="M310 470 A90 90 0 0 1 490 470 L440 470 A40 40 0 0 0 360 470 Z"/><circle class="colour-part" cx="180" cy="475" r="58"/><circle class="colour-part" cx="240" cy="475" r="70"/><circle class="colour-part" cx="620" cy="475" r="58"/><circle class="colour-part" cx="560" cy="475" r="70"/>`,
+      star: `<polygon class="colour-part" points="400,85 460,240 625,240 492,338 545,500 400,405 255,500 308,338 175,240 340,240"/><circle class="colour-part" cx="360" cy="270" r="18"/><circle class="colour-part" cx="440" cy="270" r="18"/><path class="line-part" d="M350 340 Q400 385 450 340"/>`,
+      sun: `<circle class="colour-part" cx="400" cy="300" r="115"/><path class="colour-part" d="M400 50 L440 165 H360 Z"/><path class="colour-part" d="M400 550 L360 435 H440 Z"/><path class="colour-part" d="M150 300 L265 260 V340 Z"/><path class="colour-part" d="M650 300 L535 340 V260 Z"/><path class="colour-part" d="M220 120 L330 190 L285 235 Z"/><path class="colour-part" d="M580 120 L515 235 L470 190 Z"/><path class="colour-part" d="M220 480 L285 365 L330 410 Z"/><path class="colour-part" d="M580 480 L470 410 L515 365 Z"/><circle class="colour-part" cx="360" cy="280" r="16"/><circle class="colour-part" cx="440" cy="280" r="16"/><path class="line-part" d="M350 345 Q400 390 450 345"/>`,
+      dinosaur: `<ellipse class="colour-part" cx="380" cy="340" rx="170" ry="95"/><circle class="colour-part" cx="545" cy="255" r="75"/><path class="colour-part" d="M210 330 C120 270 120 415 230 390 Z"/><rect class="colour-part" x="310" y="410" width="45" height="100" rx="15"/><rect class="colour-part" x="455" y="405" width="45" height="105" rx="15"/><polygon class="colour-part" points="315,235 350,170 385,235"/><polygon class="colour-part" points="395,230 430,165 465,230"/><circle class="colour-part" cx="570" cy="240" r="12"/>`,
+      elephant: `<ellipse class="colour-part" cx="385" cy="330" rx="170" ry="120"/><circle class="colour-part" cx="530" cy="260" r="95"/><ellipse class="colour-part" cx="465" cy="260" rx="55" ry="85"/><path class="colour-part" d="M585 300 C660 360 620 460 560 470 C600 410 575 360 545 320 Z"/><rect class="colour-part" x="280" y="420" width="45" height="100" rx="15"/><rect class="colour-part" x="430" y="420" width="45" height="100" rx="15"/><circle class="colour-part" cx="555" cy="240" r="12"/><path class="line-part" d="M225 315 C160 280 145 365 220 370"/>`,
+      bear: `<circle class="colour-part" cx="400" cy="300" r="135"/><circle class="colour-part" cx="295" cy="185" r="60"/><circle class="colour-part" cx="505" cy="185" r="60"/><circle class="colour-part" cx="350" cy="280" r="22"/><circle class="colour-part" cx="450" cy="280" r="22"/><ellipse class="colour-part" cx="400" cy="345" rx="55" ry="40"/><circle class="colour-part" cx="400" cy="330" r="15"/><path class="line-part" d="M400 345 Q365 385 330 355 M400 345 Q435 385 470 355"/>`,
+      bunny: `<ellipse class="colour-part" cx="400" cy="340" rx="120" ry="130"/><ellipse class="colour-part" cx="335" cy="160" rx="45" ry="130" transform="rotate(-12 335 160)"/><ellipse class="colour-part" cx="465" cy="160" rx="45" ry="130" transform="rotate(12 465 160)"/><circle class="colour-part" cx="355" cy="320" r="18"/><circle class="colour-part" cx="445" cy="320" r="18"/><ellipse class="colour-part" cx="400" cy="375" rx="35" ry="25"/><path class="line-part" d="M400 395 Q365 430 325 400 M400 395 Q435 430 475 400 M330 365 H245 M470 365 H555"/>`,
+      boat: `<path class="colour-part" d="M180 370 H620 L550 480 H250 Z"/><rect class="colour-part" x="385" y="150" width="30" height="220"/><polygon class="colour-part" points="415,175 570,330 415,330"/><polygon class="colour-part" points="385,185 250,330 385,330"/><path class="colour-part" d="M0 500 Q100 460 200 500 T400 500 T600 500 T800 500 V600 H0 Z"/>`,
+      apple: `<path class="colour-part" d="M400 190 C310 110 190 205 225 365 C260 530 365 505 400 455 C435 505 540 530 575 365 C610 205 490 110 400 190 Z"/><path class="colour-part" d="M400 185 C390 115 430 65 485 70 C475 135 440 170 400 185 Z"/><path class="line-part" d="M395 180 C375 130 360 100 330 75"/>`,
+      robot: `<rect class="colour-part" x="270" y="185" width="260" height="230" rx="30"/><rect class="colour-part" x="330" y="100" width="140" height="70" rx="20"/><circle class="colour-part" cx="345" cy="275" r="35"/><circle class="colour-part" cx="455" cy="275" r="35"/><rect class="colour-part" x="350" y="350" width="100" height="30" rx="15"/><rect class="colour-part" x="170" y="250" width="90" height="45" rx="20"/><rect class="colour-part" x="540" y="250" width="90" height="45" rx="20"/><rect class="colour-part" x="315" y="415" width="55" height="90" rx="15"/><rect class="colour-part" x="430" y="415" width="55" height="90" rx="15"/><path class="line-part" d="M400 100 V55 M375 55 H425"/>`
+    };
+
+    const labels = {
+      butterfly: 'Butterfly', flower: 'Flower', house: 'House', rocket: 'Rocket', cat: 'Cat', dog: 'Dog', fish: 'Fish', bird: 'Bird', turtle: 'Turtle', car: 'Car', train: 'Train', balloon: 'Balloon', icecream: 'Ice Cream', rainbow: 'Rainbow', star: 'Star', sun: 'Sun', dinosaur: 'Dinosaur', elephant: 'Elephant', bear: 'Bear', bunny: 'Bunny', boat: 'Boat', apple: 'Apple', robot: 'Robot'
+    };
+
+    function resizeCanvas() {
+      const rect = stage.getBoundingClientRect();
+      const old = document.createElement('canvas');
+      old.width = canvas.width;
+      old.height = canvas.height;
+      if (canvas.width && canvas.height) old.getContext('2d').drawImage(canvas, 0, 0);
+      canvas.width = Math.floor(rect.width * devicePixelRatio);
+      canvas.height = Math.floor(rect.height * devicePixelRatio);
+      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      if (old.width && old.height) ctx.drawImage(old, 0, 0, rect.width, rect.height);
+    }
+
+    function renderShapeButtons() {
+      shapeGrid.innerHTML = '';
+      Object.keys(shapes).forEach((key, index) => {
+        const btn = document.createElement('button');
+        btn.textContent = labels[key];
+        btn.className = 'shape-btn' + (index === 0 ? ' active' : '');
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.shape-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          renderShape(key);
+        });
+        shapeGrid.appendChild(btn);
+      });
+    }
+
+    function renderPalette() {
+      paletteEl.innerHTML = '';
+      colours.forEach(([hex, name], i) => {
+        const div = document.createElement('div');
+        div.className = 'colour' + (i === 0 ? ' active' : '');
+        div.style.background = hex;
+        div.title = name;
+        div.addEventListener('click', () => selectColour(hex, name, div));
+        paletteEl.appendChild(div);
+      });
+    }
+
+    function selectColour(hex, name, el) {
+      currentColour = hex;
+      isErasing = false;
+      document.querySelectorAll('.colour').forEach(c => c.classList.remove('active'));
+      if (el) el.classList.add('active');
+      learningText.innerHTML = `Today colour: <span>${name}</span>`;
+      document.getElementById('eraserBtn').classList.remove('active');
+    }
+
+    function renderShape(name) {
+      currentShape = name;
+      svg.innerHTML = shapes[name];
+      document.querySelectorAll('.colour-part').forEach((part, index) => {
+        part.dataset.originalFill = '#ffffff';
+        part.addEventListener('click', e => {
+          if (mode !== 'colour') return;
+          e.stopPropagation();
+          part.style.fill = currentColour;
+          part.setAttribute('fill', currentColour);
+          colouredClicks++;
+          updateStars();
+          speakColour(labels[name] || 'shape');
+        });
+      });
+      clearDrawing();
+      colouredClicks = 0;
+      updateStars();
+      learningText.innerHTML = `Picture: <span>${labels[name]}</span>`;
+    }
+
+    function updateStars() {
+      const count = Math.min(5, 3 + Math.floor(colouredClicks / 3));
+      stars.textContent = '⭐ '.repeat(count).trim();
+    }
+
+    function speakColour(itemName) {
+      const colourName = colours.find(c => c[0].toLowerCase() === currentColour.toLowerCase())?.[1] || 'Custom colour';
+      learningText.innerHTML = `Great! You used <span>${colourName}</span> on the ${itemName}.`;
+    }
+
+    function setMode(nextMode) {
+      mode = nextMode;
+      document.getElementById('colourModeBtn').classList.toggle('active', mode === 'colour');
+      document.getElementById('drawModeBtn').classList.toggle('active', mode === 'draw');
+      canvas.style.pointerEvents = mode === 'draw' ? 'auto' : 'none';
+      learningText.innerHTML = mode === 'draw'
+        ? 'Draw mode: <span>make your own magic!</span>'
+        : 'Colour mode: <span>tap a shape!</span>';
+    }
+
+    function getPoint(e) {
+      const rect = canvas.getBoundingClientRect();
+      const touch = e.touches ? e.touches[0] : e;
+      return { x: touch.clientX - rect.left, y: touch.clientY - rect.top };
+    }
+
+    function startDraw(e) {
+      if (mode !== 'draw') return;
+      e.preventDefault();
+      drawing = true;
+      const p = getPoint(e);
+      lastX = p.x;
+      lastY = p.y;
+    }
+
+    function draw(e) {
+      if (!drawing || mode !== 'draw') return;
+      e.preventDefault();
+      const p = getPoint(e);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = Number(brushSize.value);
+      ctx.strokeStyle = isErasing ? '#ffffff' : currentColour;
+      ctx.beginPath();
+      ctx.moveTo(lastX, lastY);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      lastX = p.x;
+      lastY = p.y;
+    }
+
+    function stopDraw() { drawing = false; }
+
+    function clearDrawing() {
+      const rect = canvas.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+    }
+
+    function clearColours() {
+      document.querySelectorAll('.colour-part').forEach(part => {
+        part.style.fill = '#ffffff';
+        part.setAttribute('fill', '#ffffff');
+      });
+      colouredClicks = 0;
+      updateStars();
+      learningText.innerHTML = 'Clean page: <span>start again!</span>';
+    }
+
+    function saveImage() {
+      const output = document.createElement('canvas');
+      output.width = 1200;
+      output.height = 900;
+      const octx = output.getContext('2d');
+      octx.fillStyle = '#ffffff';
+      octx.fillRect(0, 0, output.width, output.height);
+      const svgData = new XMLSerializer().serializeToString(svg);
+      const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(svgBlob);
+      const img = new Image();
+      img.onload = () => {
+        octx.drawImage(img, 0, 0, output.width, output.height);
+        octx.drawImage(canvas, 0, 0, output.width, output.height);
+        URL.revokeObjectURL(url);
+        const link = document.createElement('a');
+        link.download = 'little-artist-picture.png';
+        link.href = output.toDataURL('image/png');
+        link.click();
+      };
+      img.src = url;
+    }
+
+    document.getElementById('colourModeBtn').addEventListener('click', () => setMode('colour'));
+    document.getElementById('drawModeBtn').addEventListener('click', () => setMode('draw'));
+    document.getElementById('eraserBtn').addEventListener('click', () => {
+      isErasing = !isErasing;
+      document.getElementById('eraserBtn').classList.toggle('active', isErasing);
+      setMode('draw');
+      learningText.innerHTML = isErasing ? 'Eraser: <span>clean your drawing!</span>' : 'Draw mode: <span>make your own magic!</span>';
+    });
+    document.getElementById('clearDrawBtn').addEventListener('click', clearDrawing);
+    document.getElementById('clearColoursBtn').addEventListener('click', clearColours);
+    document.getElementById('saveBtn').addEventListener('click', saveImage);
+
+    customColour.addEventListener('input', e => selectColour(e.target.value, 'Custom colour'));
+
+    canvas.addEventListener('mousedown', startDraw);
+    canvas.addEventListener('mousemove', draw);
+    window.addEventListener('mouseup', stopDraw);
+    canvas.addEventListener('touchstart', startDraw, { passive: false });
+    canvas.addEventListener('touchmove', draw, { passive: false });
+    window.addEventListener('touchend', stopDraw);
+    window.addEventListener('resize', resizeCanvas);
+
+    renderShapeButtons();
+    renderPalette();
+    renderShape('butterfly');
+    resizeCanvas();
+    setMode('colour');
+  </script>
+</body>
+</html>
